@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Thermostat Monitor</title>
+    <link rel="stylesheet" href="style.css" />
+    <style>
+        .monitor-container {
+            max-width: 800px;
+            margin: 20px auto;
+            padding: 20px;
+        }
+        .status-card {
+            background: rgba(0, 0, 0, 0.7);
+            border-radius: 15px;
+            padding: 30px;
+            margin: 20px 0;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+        }
+        .temperature-display {
+            font-size: 72px;
+            font-weight: 300;
+            text-align: center;
+            color: #26a9e0;
+            margin: 20px 0;
+        }
+        .temperature-label {
+            font-size: 24px;
+            text-align: center;
+            color: #aaa;
+            margin-bottom: 10px;
+        }
+        .setpoint-display {
+            font-size: 48px;
+            font-weight: 300;
+            text-align: center;
+            color: #85d6de;
+            margin: 20px 0;
+            cursor: pointer;
+            border: 2px solid transparent;
+            border-radius: 8px;
+            padding: 10px;
+            transition: all 0.3s;
+        }
+        .setpoint-display:hover {
+            background: rgba(133, 214, 222, 0.1);
+            border-color: #85d6de;
+        }
+        .setpoint-input {
+            font-size: 48px;
+            font-weight: 300;
+            text-align: center;
+            color: #85d6de;
+            background: rgba(0, 0, 0, 0.3);
+            border: 2px solid #85d6de;
+            border-radius: 8px;
+            padding: 10px;
+            width: 200px;
+            margin: 20px auto;
+            display: block;
+        }
+        .status-badge {
+            display: inline-block;
+            padding: 10px 20px;
+            margin: 5px;
+            border-radius: 20px;
+            font-size: 18px;
+            font-weight: 500;
+        }
+        .status-active {
+            background: #26a9e0;
+            color: #fff;
+        }
+        .status-inactive {
+            background: #333;
+            color: #aaa;
+        }
+        .status-heat {
+            background: #e74c3c;
+            color: #fff;
+        }
+        .status-cold {
+            background: #3498db;
+            color: #fff;
+        }
+        .status-fan {
+            background: #2ecc71;
+            color: #fff;
+        }
+        .status-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin: 20px 0;
+        }
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px 0;
+            border-bottom: 1px solid #333;
+        }
+        .toggle-switch {
+            position: relative;
+            display: inline-block;
+            width: 60px;
+            height: 30px;
+        }
+        .toggle-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+        .toggle-slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #333;
+            transition: 0.3s;
+            border-radius: 30px;
+        }
+        .toggle-slider:before {
+            position: absolute;
+            content: "";
+            height: 22px;
+            width: 22px;
+            left: 4px;
+            bottom: 4px;
+            background-color: white;
+            transition: 0.3s;
+            border-radius: 50%;
+        }
+        .toggle-switch input:checked + .toggle-slider {
+            background-color: #26a9e0;
+        }
+        .toggle-switch input:checked + .toggle-slider:before {
+            transform: translateX(30px);
+        }
+        .toggle-switch input:focus + .toggle-slider {
+            box-shadow: 0 0 1px #26a9e0;
+        }
+        .info-label {
+            color: #aaa;
+        }
+        .info-value {
+            color: #fff;
+            font-weight: 500;
+        }
+        .connection-status {
+            position: fixed;
+            top: 10px;
+            right: 10px;
+            padding: 10px 20px;
+            border-radius: 20px;
+            font-size: 14px;
+        }
+        .connected {
+            background: #2ecc71;
+            color: #fff;
+        }
+        .disconnected {
+            background: #e74c3c;
+            color: #fff;
+        }
+        h1 {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        .back-link {
+            display: inline-block;
+            margin: 20px 0;
+            color: #26a9e0;
+            text-decoration: none;
+        }
+        .back-link:hover {
+            color: #85d6de;
+        }
+        .field {
+            margin-bottom: 15px;
+        }
+        .field label {
+            display: block;
+            margin-bottom: 8px;
+            color: #aaa;
+        }
+    </style>
+</head>
+<body>
+    <div class="monitor-container">
+        <div class="connection-status" id="connectionStatus">
+            <span id="connectionText">Connecting...</span>
+        </div>
+        
+        <h1>Thermostat Monitor</h1>
+        
+        <a href="/" class="back-link">Back to Configuration</a>
+        
+        <!-- Current Temperature -->
+        <div class="status-card">
+            <div class="temperature-label">Current Temperature</div>
+            <div class="temperature-display" id="currentTemp">--</div>
+            <div class="info-row">
+                <span class="info-label">Humidity:</span>
+                <span class="info-value" id="humidity">--%</span>
+            </div>
+        </div>
+        
+        <!-- Setpoint Temperature -->
+        <div class="status-card">
+            <div class="temperature-label">Target Temperature</div>
+            <div class="setpoint-display" id="setpoint">--</div>
+        </div>
+        
+        <!-- System Status -->
+        <div class="status-card">
+            <h2>System Status</h2>
+            <div class="status-grid">
+                <div class="status-badge" id="heatStatus">Heat: OFF</div>
+                <div class="status-badge" id="coldStatus">Cold: OFF</div>
+                <div class="status-badge" id="fanStatus">Fan: OFF</div>
+            </div>
+            <div style="margin-top: 20px;">
+                <div class="info-row">
+                    <span class="info-label">Heat Relay:</span>
+                    <span class="info-value" id="heatRelay">OFF</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">Cold Relay:</span>
+                    <span class="info-value" id="coldRelay">OFF</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">Fan Relay:</span>
+                    <span class="info-value" id="fanRelay">OFF</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">Sensor Status:</span>
+                    <span class="info-value" id="sensorStatus">Unknown</span>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Control Panel -->
+        <div class="status-card">
+            <h2>Control Panel</h2>
+            <div style="margin-top: 20px;">
+                <div class="field" style="margin-bottom: 20px;">
+                    <label for="newTarget" style="text-align: left; width: auto; margin: 0 10px 10px 0;">Set New Target:</label>
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                        <input type="number" id="newTarget" min="20" max="100" step="1" 
+                               style="width: 100px; padding: 8px; background: rgba(0, 0, 0, 0.3); border: 2px solid #85d6de; border-radius: 4px; color: #fff; font-size: 18px;"
+                               placeholder="70">
+                        <button class="button" onclick="setNewTarget()" style="width: auto; padding: 8px 20px; margin: 0;">Set Target</button>
+                    </div>
+                </div>
+                
+                <!-- Mode Toggles -->
+                <div style="margin-top: 30px;">
+                    <h3 style="color: #85d6de; margin-bottom: 15px; font-size: 20px;">Mode Controls</h3>
+                    <div style="display: flex; flex-direction: column; gap: 15px;">
+                        <!-- Fan Mode Select -->
+                        <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px; background: rgba(0, 0, 0, 0.3); border-radius: 8px;">
+                            <label style="color: #fff; font-size: 18px; font-weight: 500;">Fan Mode</label>
+                            <select id="fanModeSelect" onchange="setFanMode(this.value)" style="padding: 8px; border-radius: 6px; border: 1px solid #555; background: #222; color: #fff;">
+                                <option value="on">On</option>
+                                <option value="off">Off</option>
+                                <option value="auto">Auto</option>
+                            </select>
+                        </div>
+                        
+                        <!-- Heat Toggle -->
+                        <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px; background: rgba(0, 0, 0, 0.3); border-radius: 8px;">
+                            <label style="color: #fff; font-size: 18px; font-weight: 500;">Heat</label>
+                            <label class="toggle-switch">
+                                <input type="checkbox" id="heatToggle" onchange="setHeatMode(this.checked)">
+                                <span class="toggle-slider"></span>
+                            </label>
+                        </div>
+                        
+                        <!-- Cold Toggle -->
+                        <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px; background: rgba(0, 0, 0, 0.3); border-radius: 8px;">
+                            <label style="color: #fff; font-size: 18px; font-weight: 500;">Cold</label>
+                            <label class="toggle-switch">
+                                <input type="checkbox" id="coldToggle" onchange="setColdMode(this.checked)">
+                                <span class="toggle-slider"></span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let eventSource;
+        
+        function updateConnectionStatus(connected) {
+            const statusEl = document.getElementById('connectionStatus');
+            const textEl = document.getElementById('connectionText');
+            
+            if (connected) {
+                statusEl.className = 'connection-status connected';
+                textEl.textContent = 'Connected';
+            } else {
+                statusEl.className = 'connection-status disconnected';
+                textEl.textContent = 'Disconnected';
+            }
+        }
+        
+        function updateDisplay(data) {
+            // Update temperature
+            if (data.temperature !== undefined) {
+                document.getElementById('currentTemp').textContent = 
+                    Math.round(data.temperature) + 'F';
+            }
+            
+            // Update humidity
+            if (data.humidity !== undefined) {
+                document.getElementById('humidity').textContent = 
+                    Math.round(data.humidity) + '%';
+            }
+            
+            // Update setpoint
+            if (data.setpoint !== undefined) {
+                document.getElementById('setpoint').textContent = data.setpoint + 'F';
+            }
+            
+            // Update heat mode
+            const heatStatus = document.getElementById('heatStatus');
+            if (data.heat_mode) {
+                heatStatus.textContent = 'Heat: ON';
+                heatStatus.className = 'status-badge status-heat';
+            } else {
+                heatStatus.textContent = 'Heat: OFF';
+                heatStatus.className = 'status-badge status-inactive';
+            }
+            
+            // Update cold mode
+            const coldStatus = document.getElementById('coldStatus');
+            if (data.cold_mode) {
+                coldStatus.textContent = 'Cold: ON';
+                coldStatus.className = 'status-badge status-cold';
+            } else {
+                coldStatus.textContent = 'Cold: OFF';
+                coldStatus.className = 'status-badge status-inactive';
+            }
+            
+            // Update fan mode/relay state
+            const fanStatus = document.getElementById('fanStatus');
+            const fanMode = (data.fan_mode || '').toLowerCase();
+            const fanRelay = (data.fan_relay !== undefined) ? data.fan_relay : data.fan_state;
+            if (fanMode === 'auto') {
+                fanStatus.textContent = 'Fan: AUTO';
+                fanStatus.className = 'status-badge status-active';
+            } else if (fanMode === 'on') {
+                fanStatus.textContent = 'Fan: ON';
+                fanStatus.className = 'status-badge status-fan';
+            } else if (fanMode === 'off') {
+                fanStatus.textContent = 'Fan: OFF';
+                fanStatus.className = 'status-badge status-inactive';
+            } else if (fanRelay) {
+                fanStatus.textContent = 'Fan: ON';
+                fanStatus.className = 'status-badge status-fan';
+            } else {
+                fanStatus.textContent = 'Fan: OFF';
+                fanStatus.className = 'status-badge status-inactive';
+            }
+            
+            // Update relay states
+            document.getElementById('heatRelay').textContent = data.heat_relay ? 'ON' : 'OFF';
+            document.getElementById('coldRelay').textContent = data.cold_relay ? 'ON' : 'OFF';
+            document.getElementById('fanRelay').textContent = fanRelay ? 'ON' : 'OFF';
+            
+            // Update sensor status
+            const sensorStatus = document.getElementById('sensorStatus');
+            if (data.sensor_available) {
+                sensorStatus.textContent = 'Available';
+                sensorStatus.style.color = '#2ecc71';
+            } else {
+                sensorStatus.textContent = 'Unavailable';
+                sensorStatus.style.color = '#e74c3c';
+            }
+            
+            // Update toggle switches (without triggering onChange)
+            const heatToggle = document.getElementById('heatToggle');
+            const coldToggle = document.getElementById('coldToggle');
+
+            const fanModeSelect = document.getElementById('fanModeSelect');
+            if (fanModeSelect) {
+                if (fanMode === 'on' || fanMode === 'off' || fanMode === 'auto') {
+                    fanModeSelect.value = fanMode;
+                } else if (fanRelay) {
+                    fanModeSelect.value = 'on';
+                } else {
+                    fanModeSelect.value = 'off';
+                }
+            }
+            if (heatToggle && data.heat_mode !== undefined) {
+                heatToggle.checked = data.heat_mode;
+            }
+            if (coldToggle && data.cold_mode !== undefined) {
+                coldToggle.checked = data.cold_mode;
+            }
+        }
+        
+        function editSetpoint() {
+            const setpointDisplay = document.getElementById('setpoint');
+            const setpointInput = document.getElementById('setpointInput');
+            const currentValue = setpointDisplay.textContent.replace('F', '');
+            
+            if (!isNaN(currentValue) && currentValue !== '--') {
+                setpointInput.value = currentValue;
+            }
+            
+            setpointDisplay.style.display = 'none';
+            setpointInput.style.display = 'block';
+            setpointInput.focus();
+            setpointInput.select();
+        }
+        
+        function saveSetpoint() {
+            const setpointDisplay = document.getElementById('setpoint');
+            const setpointInput = document.getElementById('setpointInput');
+            const newTemp = parseInt(setpointInput.value);
+            
+            // Validate range
+            if (isNaN(newTemp) || newTemp < 20 || newTemp > 100) {
+                alert('Temperature must be between 20 and 100');
+                setpointInput.focus();
+                return;
+            }
+            
+            // Hide input, show display
+            setpointInput.style.display = 'none';
+            setpointDisplay.style.display = 'block';
+            
+            // Send to API
+            fetch('/settarget?temp=' + newTemp)
+                .then(response => {
+                    if (response.status === 200) {
+                        // Success - the SSE update will refresh the display
+                        console.log('Target temperature set successfully');
+                    } else if (response.status === 400) {
+                        alert('Error: Invalid temperature value');
+                        editSetpoint(); // Re-edit on error
+                    } else {
+                        alert('Error: Unexpected response');
+                        editSetpoint(); // Re-edit on error
+                    }
+                })
+                .catch(error => {
+                    console.error('Error setting target:', error);
+                    alert('Error setting target temperature');
+                    editSetpoint(); // Re-edit on error
+                });
+        }
+        
+        function handleSetpointKeypress(event) {
+            if (event.key === 'Enter') {
+                event.target.blur(); // This will trigger saveSetpoint via onblur
+            } else if (event.key === 'Escape') {
+                const setpointDisplay = document.getElementById('setpoint');
+                const setpointInput = document.getElementById('setpointInput');
+                setpointInput.style.display = 'none';
+                setpointDisplay.style.display = 'block';
+            }
+        }
+        
+        function setNewTarget() {
+            const newTargetInput = document.getElementById('newTarget');
+            const newTemp = parseInt(newTargetInput.value);
+            
+            if (isNaN(newTemp) || newTemp < 20 || newTemp > 100) {
+                alert('Temperature must be between 20 and 100');
+                newTargetInput.focus();
+                return;
+            }
+            
+            fetch('/settarget?temp=' + newTemp)
+                .then(response => {
+                    if (response.status === 200) {
+                        newTargetInput.value = '';
+                        console.log('Target temperature set successfully');
+                        // The SSE update will refresh the display automatically
+                    } else if (response.status === 400) {
+                        alert('Error: Invalid temperature value (must be between 20 and 100)');
+                        newTargetInput.focus();
+                    } else {
+                        alert('Error: Unexpected response');
+                    }
+                })
+                .catch(error => {
+                    console.error('Error setting target:', error);
+                    alert('Error setting target temperature');
+                });
+        }
+        
+        function setFanMode(mode) {
+            fetch('/setfan?mode=' + encodeURIComponent(mode))
+                .then(response => {
+                    if (response.status === 200) {
+                        console.log('Fan mode set to:', mode);
+                    } else {
+                        console.error('Error setting fan mode');
+                        // Revert to server value via next SSE update by forcing reconnect-style sync behavior.
+                    }
+                })
+                .catch(error => {
+                    console.error('Error setting fan mode:', error);
+                });
+        }
+        
+        function setHeatMode(enabled) {
+            const state = enabled ? '1' : '0';
+            fetch('/setheat?state=' + state)
+                .then(response => {
+                    if (response.status === 200) {
+                        console.log('Heat mode set to:', enabled);
+                        // If heat is enabled, disable cold (mutually exclusive)
+                        if (enabled) {
+                            document.getElementById('coldToggle').checked = false;
+                        }
+                    } else {
+                        console.error('Error setting heat mode');
+                        // Revert toggle on error
+                        document.getElementById('heatToggle').checked = !enabled;
+                    }
+                })
+                .catch(error => {
+                    console.error('Error setting heat mode:', error);
+                    // Revert toggle on error
+                    document.getElementById('heatToggle').checked = !enabled;
+                });
+        }
+        
+        function setColdMode(enabled) {
+            const state = enabled ? '1' : '0';
+            fetch('/setcold?state=' + state)
+                .then(response => {
+                    if (response.status === 200) {
+                        console.log('Cold mode set to:', enabled);
+                        // If cold is enabled, disable heat (mutually exclusive)
+                        if (enabled) {
+                            document.getElementById('heatToggle').checked = false;
+                        }
+                    } else {
+                        console.error('Error setting cold mode');
+                        // Revert toggle on error
+                        document.getElementById('coldToggle').checked = !enabled;
+                    }
+                })
+                .catch(error => {
+                    console.error('Error setting cold mode:', error);
+                    // Revert toggle on error
+                    document.getElementById('coldToggle').checked = !enabled;
+                });
+        }
+        
+        function connectEventSource() {
+            eventSource = new EventSource('/events');
+            
+            eventSource.onopen = function() {
+                console.log('EventSource connection opened');
+                updateConnectionStatus(true);
+            };
+            
+            // Listen for 'update' event type (matches the server's event type)
+            eventSource.addEventListener('update', function(event) {
+                try {
+                    console.log('Received update:', event.data);
+                    const data = JSON.parse(event.data);
+                    updateDisplay(data);
+                } catch (e) {
+                    console.error('Error parsing event data:', e, 'Raw data:', event.data);
+                }
+            });
+            
+            // Also listen for default 'message' events (for connection confirmation)
+            eventSource.onmessage = function(event) {
+                console.log('Received message:', event.data);
+                if (event.data === 'connected') {
+                    updateConnectionStatus(true);
+                }
+            };
+            
+            eventSource.onerror = function(event) {
+                console.error('EventSource error:', event);
+                updateConnectionStatus(false);
+                
+                // Try to reconnect after 3 seconds
+                setTimeout(function() {
+                    if (eventSource.readyState === EventSource.CLOSED) {
+                        console.log('Attempting to reconnect...');
+                        eventSource.close();
+                        connectEventSource();
+                    }
+                }, 3000);
+            };
+        }
+        
+        // Start connection when page loads
+        window.addEventListener('load', function() {
+            connectEventSource();
+        });
+        
+        // Clean up on page unload
+        window.addEventListener('beforeunload', function() {
+            if (eventSource) {
+                eventSource.close();
+            }
+        });
+    </script>
+</body>
+</html>
+
