@@ -20,7 +20,7 @@
 #define SHT40_ADDRESS 0x44    // SHT40 sensor address
 #define OLED_ADDRESS 0x3C     // OLED display address
 #define DISPLAY_UPDATE_INTERVAL 1000  // 1 second
-#define SSE_UPDATE_INTERVAL 10000  // 10 seconds
+#define PERIODIC_UPDATE_INTERVAL 10000  // 10 seconds
 #define MQTT_STATUS_INTERVAL_MS 60000  // 60 seconds
 #define SENSOR_READ_INTERVAL 60000  // 60 seconds
 
@@ -794,8 +794,7 @@ void loop() {
     checkDisplayTimeout();   // Check if display should be turned off due to inactivity
     mqttLoop();
 
-    // Send SSE updates every 5 seconds
-    static unsigned long lastSSEUpdate = 0;
+    static unsigned long lastPeriodicUpdate = 0;
     static unsigned long lastMqttUpdate = 0;
     static unsigned long lastMqttReconnectAttempt = 0;
     static unsigned long lastDisplayUpdate = 0;
@@ -803,12 +802,11 @@ void loop() {
     #define MODE_DISPLAY_UPDATE_INTERVAL 1000  // 1 second
 
     unsigned long currentTime = millis();
-    if (currentTime - lastSSEUpdate >= SSE_UPDATE_INTERVAL) {
+    if (currentTime - lastPeriodicUpdate >= PERIODIC_UPDATE_INTERVAL) {
         read_sht40();
         updateIpAddressDisplay();
         renderDisplay = true;
-        sendSSEUpdate();
-        lastSSEUpdate = currentTime;
+        lastPeriodicUpdate = currentTime;
     }
 
     if (WiFi.status() == WL_CONNECTED && getMqttBrokerIp().length() > 0 && getMqttClientId().length() > 0) {

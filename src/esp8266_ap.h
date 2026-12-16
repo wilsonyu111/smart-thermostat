@@ -26,7 +26,6 @@ int getFanMode();
 const char* getFanModeString();
 void setHeatMode(bool enabled);
 void setColdMode(bool enabled);
-void sendSSEUpdate();
 
 // Network/config getters for runtime services (MQTT, etc.)
 const String& getWifiSsid();

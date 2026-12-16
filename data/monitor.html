@@ -292,7 +292,8 @@
     </div>
 
     <script>
-        let eventSource;
+        const STATUS_POLL_INTERVAL_MS = 10000;
+        let statusPollTimer = null;
         
         function updateConnectionStatus(connected) {
             const statusEl = document.getElementById('connectionStatus');
@@ -438,8 +439,8 @@
             fetch('/settarget?temp=' + newTemp)
                 .then(response => {
                     if (response.status === 200) {
-                        // Success - the SSE update will refresh the display
                         console.log('Target temperature set successfully');
+                        fetchStatus();
                     } else if (response.status === 400) {
                         alert('Error: Invalid temperature value');
                         editSetpoint(); // Re-edit on error
@@ -481,7 +482,7 @@
                     if (response.status === 200) {
                         newTargetInput.value = '';
                         console.log('Target temperature set successfully');
-                        // The SSE update will refresh the display automatically
+                        fetchStatus();
                     } else if (response.status === 400) {
                         alert('Error: Invalid temperature value (must be between 20 and 100)');
                         newTargetInput.focus();
@@ -500,13 +501,15 @@
                 .then(response => {
                     if (response.status === 200) {
                         console.log('Fan mode set to:', mode);
+                        fetchStatus();
                     } else {
                         console.error('Error setting fan mode');
-                        // Revert to server value via next SSE update by forcing reconnect-style sync behavior.
+                        fetchStatus();
                     }
                 })
                 .catch(error => {
                     console.error('Error setting fan mode:', error);
+                    fetchStatus();
                 });
         }
         
@@ -520,6 +523,7 @@
                         if (enabled) {
                             document.getElementById('coldToggle').checked = false;
                         }
+                        fetchStatus();
                     } else {
                         console.error('Error setting heat mode');
                         // Revert toggle on error
@@ -543,6 +547,7 @@
                         if (enabled) {
                             document.getElementById('heatToggle').checked = false;
                         }
+                        fetchStatus();
                     } else {
                         console.error('Error setting cold mode');
                         // Revert toggle on error
@@ -556,57 +561,40 @@
                 });
         }
         
-        function connectEventSource() {
-            eventSource = new EventSource('/events');
-            
-            eventSource.onopen = function() {
-                console.log('EventSource connection opened');
-                updateConnectionStatus(true);
-            };
-            
-            // Listen for 'update' event type (matches the server's event type)
-            eventSource.addEventListener('update', function(event) {
-                try {
-                    console.log('Received update:', event.data);
-                    const data = JSON.parse(event.data);
-                    updateDisplay(data);
-                } catch (e) {
-                    console.error('Error parsing event data:', e, 'Raw data:', event.data);
-                }
-            });
-            
-            // Also listen for default 'message' events (for connection confirmation)
-            eventSource.onmessage = function(event) {
-                console.log('Received message:', event.data);
-                if (event.data === 'connected') {
-                    updateConnectionStatus(true);
-                }
-            };
-            
-            eventSource.onerror = function(event) {
-                console.error('EventSource error:', event);
-                updateConnectionStatus(false);
-                
-                // Try to reconnect after 3 seconds
-                setTimeout(function() {
-                    if (eventSource.readyState === EventSource.CLOSED) {
-                        console.log('Attempting to reconnect...');
-                        eventSource.close();
-                        connectEventSource();
+        function fetchStatus() {
+            fetch('/status')
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error('Status request failed: ' + response.status);
                     }
-                }, 3000);
-            };
+                    return response.json();
+                })
+                .then(data => {
+                    updateConnectionStatus(true);
+                    updateDisplay(data);
+                })
+                .catch(error => {
+                    console.error('Error fetching status:', error);
+                    updateConnectionStatus(false);
+                });
         }
         
-        // Start connection when page loads
+        function startStatusPolling() {
+            fetchStatus();
+            if (statusPollTimer !== null) {
+                clearInterval(statusPollTimer);
+            }
+            statusPollTimer = setInterval(fetchStatus, STATUS_POLL_INTERVAL_MS);
+        }
+        
         window.addEventListener('load', function() {
-            connectEventSource();
+            startStatusPolling();
         });
         
-        // Clean up on page unload
         window.addEventListener('beforeunload', function() {
-            if (eventSource) {
-                eventSource.close();
+            if (statusPollTimer !== null) {
+                clearInterval(statusPollTimer);
+                statusPollTimer = null;
             }
         });
     </script>
