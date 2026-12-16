@@ -1,0 +1,546 @@
+# Loads default set of integrations. Do not remove.
+default_config:
+
+# Load frontend themes from the themes folder
+frontend:
+  themes: !include_dir_merge_named themes
+
+automation: !include automations.yaml
+script: !include scripts.yaml
+scene: !include scenes.yaml
+
+switch:
+  - platform: group
+    name: "Stair Lights"
+    unique_id: stair_lights_group
+    entities:
+      - switch.snoff_s31_7_relay
+      - switch.snoff_s31_8_relay
+
+mqtt:
+
+
+  number:
+    - name: "Thermostat Setpoint"
+      unique_id: thermostat_setpoint
+      state_topic: "esp8266/smart-thermostat/status"
+      value_template: "{{ value_json.setpoint }}"
+      command_topic: "esp8266/smart-thermostat/action"
+      command_template: '{"action": 4, "value": {{ value | int }}}'
+      min: 20
+      max: 100
+      step: 1
+      unit_of_measurement: "°F"
+      mode: slider
+      device:
+        identifiers: ["smart_thermostat"]
+        name: "Smart Thermostat"
+        manufacturer: "DIY"
+        model: "ESP8266 Thermostat"
+  select:
+    - name: "Thermostat Fan Mode"
+      unique_id: thermostat_fan_mode
+      state_topic: "esp8266/smart-thermostat/status"
+      value_template: "{{ value_json.fan_mode }}"
+      command_topic: "esp8266/smart-thermostat/action"
+      options: ["on", "off", "auto"]
+      command_template: >-
+        {% set mode_map = {'on': 0, 'off': 1, 'auto': 2} %}
+        {"action": 3, "payload": {{ mode_map[value] }}}
+      device:
+        identifiers: ["smart_thermostat"]
+  switch:
+  - name: "Heating"
+    unique_id: thermostat_heat_mode
+    state_topic: "esp8266/smart-thermostat/status"
+    value_template: "{{ 'ON' if value_json.heat_mode else 'OFF' }}"
+    command_topic: "esp8266/smart-thermostat/action"
+    payload_on: '{"action": 1, "payload": true}'
+    payload_off: '{"action": 1, "payload": false}'
+    device:
+      identifiers: ["smart_thermostat"]
+  - name: "Cooling"
+    unique_id: thermostat_cool_mode
+    state_topic: "esp8266/smart-thermostat/status"
+    value_template: "{{ 'ON' if value_json.cold_mode else 'OFF' }}"
+    command_topic: "esp8266/smart-thermostat/action"
+    payload_on: '{"action": 2, "payload": true}'
+    payload_off: '{"action": 2, "payload": false}'
+    device:
+      identifiers: ["smart_thermostat"]
+  sensor:
+    - name: "Remote Outlet Status"
+      unique_id: esp32_5button_remote_outlet_status
+      state_topic: "esp32/5-button-remote-outlet/status"
+
+    - name: "Remote Outlet IP"
+      unique_id: esp32_5button_remote_outlet_ip
+      state_topic: "esp32/5-button-remote-outlet/ip"
+    
+    # thermostat backup
+    - name: "Thermostat Temperature"
+      unique_id: thermostat_temperature
+      state_topic: "esp8266/smart-thermostat/status"
+      value_template: "{{ value_json.temperature | float }}"
+      unit_of_measurement: "°F"
+      device_class: temperature
+      expire_after: 600
+      device:
+        identifiers: ["smart_thermostat"]
+
+    - name: "Thermostat Humidity"
+      unique_id: thermostat_humidity
+      state_topic: "esp8266/smart-thermostat/status"
+      value_template: "{{ value_json.humidity | float }}"
+      unit_of_measurement: "%"
+      device_class: humidity
+      expire_after: 600
+      device:
+        identifiers: ["smart_thermostat"]
+      
+    - name: "Thermostat IP"
+      unique_id: thermostat_ip
+      state_topic: "esp8266/smart-thermostat/status"
+      value_template: "{{ value_json.ip }}"
+      expire_after: 600
+      device:
+        identifiers: ["smart_thermostat"]
+
+    # - name: "Thermostat Setpoint"
+    #   unique_id: thermostat_setpoint
+    #   state_topic: "esp8266/smart-thermostat/status"
+    #   value_template: "{{ value_json.setpoint | float }}"
+    #   unit_of_measurement: "°F"
+    #   expire_after: 600
+
+    # sj garage door
+    - name: "My door open"
+      unique_id: esp32_c3_door_sensor_open
+      state_topic: "esp8266/living/stats"
+      value_template: "{{ value_json.door_status }}"
+    #   expire_after: 600
+
+    - name: "My door voltage"
+      unique_id: esp32_c3_door_sensor_voltage
+      state_topic: "esp8266/living/stats"
+      unit_of_measurement: "V"
+      state_class: measurement
+      value_template: "{{ value_json.voltage | float }}"
+    #   expire_after: 600
+
+    # room1
+    - name: "room1 Temperature"
+      unique_id: room1_temp
+      state_topic: "esp32c3/room1/stats"
+      unit_of_measurement: "°C"
+      device_class: temperature
+      state_class: measurement
+      value_template: "{{ value_json.temperatureC | float }}"
+      expire_after: 600
+
+    - name: "room1 Humidity"
+      unique_id: room1_humidity
+      state_topic: "esp32c3/room1/stats"
+      unit_of_measurement: "%"
+      device_class: humidity
+      state_class: measurement
+      value_template: "{{ value_json.humidity | float }}"
+      expire_after: 600
+
+    - name: "room1 voltage"
+      unique_id: room1_voltage
+      state_topic: "esp32c3/room1/stats"
+      unit_of_measurement: "V"
+      state_class: measurement
+      value_template: "{{ value_json.voltage | float }}"
+      expire_after: 600
+
+    # room2
+    - name: "room2 Temperature"
+      unique_id: room2_temp
+      state_topic: "esp32-supermini/room2"
+      unit_of_measurement: "°C"
+      device_class: temperature
+      state_class: measurement
+      value_template: "{{ value_json.temperatureC | float }}"
+      expire_after: 600
+
+    - name: "room2 Humidity"
+      unique_id: room2_humidity
+      state_topic: "esp32-supermini/room2"
+      unit_of_measurement: "%"
+      device_class: humidity
+      state_class: measurement
+      value_template: "{{ value_json.humidity | float }}"
+      expire_after: 600
+
+    # room3
+    - name: "room3 Temperature"
+      unique_id: room3_temp
+      state_topic: "esp32-supermini/room3"
+      unit_of_measurement: "°C"
+      device_class: temperature
+      state_class: measurement
+      value_template: "{{ value_json.temperatureC | float }}"
+      expire_after: 600
+
+    - name: "room3 Humidity"
+      unique_id: room3_humidity
+      state_topic: "esp32-supermini/room3"
+      unit_of_measurement: "%"
+      device_class: humidity
+      state_class: measurement
+      value_template: "{{ value_json.humidity | float }}"
+      expire_after: 600
+      
+        # F007TH channel 1
+    - name: "F007TH 1 Temperature"
+      unique_id: f007th_13_temp
+      state_topic: "rtl_433/Ambientweather-F007TH/1"
+      unit_of_measurement: "°F"
+      device_class: temperature
+      state_class: measurement
+      value_template: "{{ value_json.temperature_F | float }}"
+      expire_after: 600
+    - name: "F007TH 1 Humidity"
+      unique_id: f007th_13_humidity
+      state_topic: "rtl_433/Ambientweather-F007TH/1"
+      unit_of_measurement: "%"
+      device_class: humidity
+      state_class: measurement
+      value_template: "{{ value_json.humidity | float }}"
+      expire_after: 600
+
+    # F007TH channel 2
+    - name: "F007TH 2 Temperature"
+      unique_id: f007th_2_temp
+      state_topic: "rtl_433/Ambientweather-F007TH/2"
+      unit_of_measurement: "°F"
+      device_class: temperature
+      state_class: measurement
+      value_template: "{{ value_json.temperature_F | float }}"
+      expire_after: 600
+    - name: "F007TH 2 Humidity"
+      unique_id: f007th_2_humidity
+      state_topic: "rtl_433/Ambientweather-F007TH/2"
+      unit_of_measurement: "%"
+      device_class: humidity
+      state_class: measurement
+      value_template: "{{ value_json.humidity | float }}"
+      expire_after: 600
+
+    # F007TH channel 3
+    - name: "F007TH 3 Temperature"
+      unique_id: f007th_3_temp
+      state_topic: "rtl_433/Ambientweather-F007TH/3"
+      unit_of_measurement: "°F"
+      device_class: temperature
+      state_class: measurement
+      value_template: "{{ value_json.temperature_F | float }}"
+      expire_after: 600
+    - name: "F007TH 3 Humidity"
+      unique_id: f007th_3_humidity
+      state_topic: "rtl_433/Ambientweather-F007TH/3"
+      unit_of_measurement: "%"
+      device_class: humidity
+      state_class: measurement
+      value_template: "{{ value_json.humidity | float }}"
+      expire_after: 600
+
+    # F007TH channel 4
+    - name: "F007TH 4 Temperature"
+      unique_id: f007th_4_temp
+      state_topic: "rtl_433/Ambientweather-F007TH/4"
+      unit_of_measurement: "°F"
+      device_class: temperature
+      state_class: measurement
+      value_template: "{{ value_json.temperature_F | float }}"
+      expire_after: 600
+    - name: "F007TH 4 Humidity"
+      unique_id: f007th_4_humidity
+      state_topic: "rtl_433/Ambientweather-F007TH/4"
+      unit_of_measurement: "%"
+      device_class: humidity
+      state_class: measurement
+      value_template: "{{ value_json.humidity | float }}"
+      expire_after: 600
+
+    # F007TH channel 5
+    - name: "F007TH 5 Temperature"
+      unique_id: f007th_5_temp
+      state_topic: "rtl_433/Ambientweather-F007TH/5"
+      unit_of_measurement: "°F"
+      device_class: temperature
+      state_class: measurement
+      value_template: "{{ value_json.temperature_F | float }}"
+      expire_after: 600
+    - name: "F007TH 5 Humidity"
+      unique_id: f007th_5_humidity
+      state_topic: "rtl_433/Ambientweather-F007TH/5"
+      unit_of_measurement: "%"
+      device_class: humidity
+      state_class: measurement
+      value_template: "{{ value_json.humidity | float }}"
+      expire_after: 600
+    
+    # pwm controller (esp32/sensors/state)
+    # --- Channel 0 ---
+    - name: "pwm controller CH0 Temperature"
+      unique_id: pwm_controller_ch0_temp
+      state_topic: "esp32/sensors/state"
+      value_template: >
+        {% set v = value_json.channels.ch0.temperature | float(-1) %}
+        {{ v if v >= 0 else none }}
+      unit_of_measurement: "°C"
+      device_class: temperature
+      expire_after: 600
+    - name: "pwm controller CH0 Humidity"
+      unique_id: pwm_controller_ch0_humidity
+      state_topic: "esp32/sensors/state"
+      value_template: >
+        {% set v = value_json.channels.ch0.humidity | float(-1) %}
+        {{ v if v >= 0 else none }}
+      unit_of_measurement: "%"
+      device_class: humidity
+      expire_after: 600
+    # --- Channel 2 ---
+    - name: "pwm controller CH2 Temperature"
+      unique_id: pwm_controller_ch2_temp
+      state_topic: "esp32/sensors/state"
+      value_template: >
+        {% set v = value_json.channels.ch2.temperature | float(-1) %}
+        {{ v if v >= 0 else none }}
+      unit_of_measurement: "°C"
+      device_class: temperature
+      expire_after: 600
+    - name: "pwm controller CH2 Humidity"
+      unique_id: pwm_controller_ch2_humidity
+      state_topic: "esp32/sensors/state"
+      value_template: >
+        {% set v = value_json.channels.ch2.humidity | float(-1) %}
+        {{ v if v >= 0 else none }}
+      unit_of_measurement: "%"
+      device_class: humidity
+      expire_after: 600
+    # --- Channel 3 ---
+    - name: "pwm controller CH3 Temperature"
+      unique_id: pwm_controller_ch3_temp
+      state_topic: "esp32/sensors/state"
+      value_template: >
+        {% set v = value_json.channels.ch3.temperature | float(-1) %}
+        {{ v if v >= 0 else none }}
+      unit_of_measurement: "°C"
+      device_class: temperature
+      expire_after: 600
+    - name: "pwm controller CH3 Humidity"
+      unique_id: pwm_controller_ch3_humidity
+      state_topic: "esp32/sensors/state"
+      value_template: >
+        {% set v = value_json.channels.ch3.humidity | float(-1) %}
+        {{ v if v >= 0 else none }}
+      unit_of_measurement: "%"
+      device_class: humidity
+      expire_after: 600
+    # --- Channel 4 ---
+    - name: "pwm controller CH4 Temperature"
+      unique_id: pwm_controller_ch4_temp
+      state_topic: "esp32/sensors/state"
+      value_template: >
+        {% set v = value_json.channels.ch4.temperature | float(-1) %}
+        {{ v if v >= 0 else none }}
+      unit_of_measurement: "°C"
+      device_class: temperature
+      expire_after: 600
+    - name: "pwm controller CH4 Humidity"
+      unique_id: pwm_controller_ch4_humidity
+      state_topic: "esp32/sensors/state"
+      value_template: >
+        {% set v = value_json.channels.ch4.humidity | float(-1) %}
+        {{ v if v >= 0 else none }}
+      unit_of_measurement: "%"
+      device_class: humidity
+      expire_after: 600
+    # --- Fan / PWM ---
+    - name: "pwm controller Fan Current PWM"
+      unique_id: pwm_controller_fan_current_pwm_pct
+      state_topic: "esp32/sensors/state"
+      value_template: "{{ value_json.currentPwmPercentage }}"
+      unit_of_measurement: "%"
+      expire_after: 600
+    - name: "pwm controller Fan Target PWM"
+      unique_id: pwm_controller_fan_target_pwm_pct
+      state_topic: "esp32/sensors/state"
+      value_template: "{{ value_json.targetPwmPercentage }}"
+      unit_of_measurement: "%"
+      expire_after: 600
+    - name: "pwm controller Fan PWM Raw"
+      unique_id: pwm_controller_fan_current_pwm_raw
+      state_topic: "esp32/sensors/state"
+      value_template: "{{ value_json.currentPwm }}"
+      expire_after: 600
+    - name: "pwm controller Fan Target Temperature"
+      unique_id: pwm_controller_fan_target_temperature
+      state_topic: "esp32/sensors/state"
+      value_template: "{{ value_json.TargetTemperature }}"
+      unit_of_measurement: "°C"
+      device_class: temperature
+      expire_after: 600
+    - name: "pwm controller Fan Temp Channel"
+      unique_id: pwm_controller_fan_temp_channel
+      state_topic: "esp32/sensors/state"
+      value_template: "{{ value_json.currentTemperatureChannel }}"
+      expire_after: 600
+    - name: "pwm controller Fan Mode"
+      unique_id: pwm_controller_fan_mode
+      state_topic: "esp32/sensors/state"
+      value_template: >
+        {% if value_json.fanMode == 0 %}Manual
+        {% elif value_json.fanMode == 1 %}Standard
+        {% else %}Unknown{% endif %}
+      expire_after: 600
+      
+    - name: "pwm controller IP"
+      unique_id: pwm_controller_ip
+      state_topic: "esp32/sensors/state"
+      value_template: "{{ value_json.ipAddress }}"
+      expire_after: 600
+  binary_sensor:
+    - name: "Thermostat Heat"
+      unique_id: thermostat_heat_mode
+      state_topic: "esp8266/smart-thermostat/status"
+      value_template: "{{ 'ON' if value_json.heat_mode else 'OFF' }}"
+      payload_on: "ON"
+      payload_off: "OFF"
+      expire_after: 600
+      device:
+        identifiers: ["smart_thermostat"]
+    - name: "Thermostat Cold"
+      unique_id: thermostat_cold_mode
+      state_topic: "esp8266/smart-thermostat/status"
+      value_template: "{{ 'ON' if value_json.cold_mode else 'OFF' }}"
+      payload_on: "ON"
+      payload_off: "OFF"
+      expire_after: 600
+      device:
+        identifiers: ["smart_thermostat"]
+    - name: "Thermostat Fan"
+      unique_id: thermostat_fan_state
+      state_topic: "esp8266/smart-thermostat/status"
+      value_template: "{{ 'ON' if value_json.fan_state else 'OFF' }}"
+      payload_on: "ON"
+      payload_off: "OFF"
+      expire_after: 600
+      device:
+        identifiers: ["smart_thermostat"]
+    # sj garage door
+    - name: "My door open"
+      unique_id: esp32_c3_door_sensor_open
+      state_topic: "esp8266/living/stats"
+      value_template: "{{ value_json.door_status }}"
+      payload_on: "open"
+      payload_off: "closed"
+      device_class: door
+      # device_class: garage    # use this for garage icons instead
+      
+  button:
+    # --- IR Remote Sender ---
+    - name: "Fan Speed +"
+      unique_id: ir_remote_speed_plus
+      command_topic: "ir-remote/button"
+      payload_press: "speed+"
+      qos: 1
+      retain: false
+      device:
+        identifiers: ["ir_remote_sender"]
+        name: "IR Remote Sender"
+        model: "ESP8266"
+    - name: "Fan Speed -"
+      unique_id: ir_remote_speed_minus
+      command_topic: "ir-remote/button"
+      payload_press: "speed-"
+      qos: 1
+      retain: false
+      device:
+        identifiers: ["ir_remote_sender"]
+    - name: "Timer +"
+      unique_id: ir_remote_timer_plus
+      command_topic: "ir-remote/button"
+      payload_press: "timer+"
+      qos: 1
+      retain: false
+      device:
+        identifiers: ["ir_remote_sender"]
+    - name: "Timer -"
+      unique_id: ir_remote_timer_minus
+      command_topic: "ir-remote/button"
+      payload_press: "timer-"
+      qos: 1
+      retain: false
+      device:
+        identifiers: ["ir_remote_sender"]
+    - name: "Power"
+      unique_id: ir_remote_power
+      command_topic: "ir-remote/button"
+      payload_press: "power"
+      qos: 1
+      retain: false
+      device:
+        identifiers: ["ir_remote_sender"]
+    - name: "Horizontal"
+      unique_id: ir_remote_horizontal
+      command_topic: "ir-remote/button"
+      payload_press: "horizontal"
+      qos: 1
+      retain: false
+      device:
+        identifiers: ["ir_remote_sender"]
+    - name: "Vertical"
+      unique_id: ir_remote_vertical
+      command_topic: "ir-remote/button"
+      payload_press: "vertical"
+      qos: 1
+      retain: false
+      device:
+        identifiers: ["ir_remote_sender"]
+    - name: "Mode"
+      unique_id: ir_remote_mode
+      command_topic: "ir-remote/button"
+      payload_press: "mode"
+      qos: 1
+      retain: false
+      device:
+        identifiers: ["ir_remote_sender"]
+    - name: "Lock"
+      unique_id: ir_remote_lock
+      command_topic: "ir-remote/button"
+      payload_press: "lock"
+      qos: 1
+      retain: false
+      device:
+        identifiers: ["ir_remote_sender"]
+    - name: "Mute"
+      unique_id: ir_remote_mute
+      command_topic: "ir-remote/button"
+      payload_press: "mute"
+      qos: 1
+      retain: false
+      device:
+        identifiers: ["ir_remote_sender"]
+    - name: "Fan On"
+      unique_id: thermostat_fan_on
+      command_topic: "esp8266/smart-thermostat/action"
+      payload_press: '{"action": 3, "payload": 0}'
+      device:
+        identifiers: ["smart_thermostat"]
+    - name: "Fan Off"
+      unique_id: thermostat_fan_off
+      command_topic: "esp8266/smart-thermostat/action"
+      payload_press: '{"action": 3, "payload": 1}'
+      device:
+        identifiers: ["smart_thermostat"]
+    - name: "Fan Auto"
+      unique_id: thermostat_fan_auto
+      command_topic: "esp8266/smart-thermostat/action"
+      payload_press: '{"action": 3, "payload": 2}'
+      device:
+        identifiers: ["smart_thermostat"]
