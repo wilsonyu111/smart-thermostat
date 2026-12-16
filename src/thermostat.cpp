@@ -71,6 +71,7 @@ bool heatMode = false;  // Heat mode enabled
 bool coldMode = false;  // Cold mode enabled
 bool renderDisplay = false;
 bool renderModeDisplay = false;
+bool publishChanges = false;
 
 // Temperature setting (in Fahrenheit)
 int temperatureF = 70;  // Default temperature
@@ -132,6 +133,8 @@ void publishMqttStatus();
 void setFanMode(uint8_t mode);
 int getFanMode();
 const char* getFanModeString();
+void setHeatMode(bool enabled);
+void setColdMode(bool enabled);
 void applyFanRelayFromMode();
 
 // Scan I2C bus to verify devices are present
@@ -187,23 +190,37 @@ void setup() {
     Serial.println(" (0x24)...");
     Wire.beginTransmission(PCF8575_ADDRESS);
     byte error = Wire.endTransmission();
-    if (error != 0) {
+    // if (error != 0) {
+    //     Serial.print("FATAL: PCF8575 not found at address 0x");
+    //     Serial.print(PCF8575_ADDRESS, HEX);
+    //     Serial.println(" (0x24). Check wiring and address jumpers.");
+    //     Serial.println("Make sure A0, A1, A2 jumpers are set for address 0x24.");
+    //     while (1) {
+    //         delay(1000);
+    //     }
+    // }
+    // Serial.println("PCF8575 detected at address 0x24");
+    
+    // // Initialize PCF8575
+    // if (!pcf8575.begin()) {
+    //     Serial.println("FATAL: PCF8575 initialization failed.");
+    //     while (1) {
+    //         delay(1000);
+    //     }
+    // }
+
+    if (error == 0) {
+        if (pcf8575.begin()) {
+            Serial.println("PCF8575 initialization successful.");
+        }else{
+            Serial.println("FATAL: PCF8575 initialization failed.");
+            Serial.println("skipping PCF8575 initialization");
+        }
+    }else{
         Serial.print("FATAL: PCF8575 not found at address 0x");
         Serial.print(PCF8575_ADDRESS, HEX);
         Serial.println(" (0x24). Check wiring and address jumpers.");
         Serial.println("Make sure A0, A1, A2 jumpers are set for address 0x24.");
-        while (1) {
-            delay(1000);
-        }
-    }
-    Serial.println("PCF8575 detected at address 0x24");
-    
-    // Initialize PCF8575
-    if (!pcf8575.begin()) {
-        Serial.println("FATAL: PCF8575 initialization failed.");
-        while (1) {
-            delay(1000);
-        }
     }
     
     // Initialize OLED display
@@ -277,6 +294,8 @@ void setup() {
             mqttSubscribe(ESP8266_MQTT_ACTION_TOPIC);
             Serial.println("MQTT subscribed to action topic");
             mqttBroadcastIpIfDue(true);
+            readSHT40();  // Get a real sensor reading before the initial status publish.
+            publishMqttStatus();  // Publish full status immediately so HA entities aren't left unavailable after boot.
         } else {
             Serial.println("MQTT connect failed");
         }
@@ -364,10 +383,12 @@ void updateDisplay() {
 
 // Set target temperature (can be called from web server)
 void setTargetTemperature(int temp) {
-    if (temp >= TEMP_MIN && temp <= TEMP_MAX) {
-        temperatureF = temp;
-        updateTemperatureDisplayAsync();
+    if (temp < TEMP_MIN || temp > TEMP_MAX || temperatureF == temp) {
+        return;
     }
+    temperatureF = temp;
+    updateTemperatureDisplayAsync();
+    publishChanges = true;
 }
 
 void setFanState(bool state) {
@@ -378,8 +399,40 @@ void setFanMode(uint8_t mode) {
     if (mode > FAN_MODE_AUTO) {
         return;
     }
+    if (fanMode == static_cast<FanMode>(mode)) {
+        return;
+    }
     fanMode = static_cast<FanMode>(mode);
     applyFanRelayFromMode();
+    publishChanges = true;
+}
+
+void setHeatMode(bool enabled) {
+    bool changed = (heatMode != enabled) || (enabled && coldMode);
+    if (!changed) {
+        return;
+    }
+    heatMode = enabled;
+    if (enabled) {
+        coldMode = false;
+        coldState = false;
+        pcf8575.write(COLD_PIN, RELAY_OFF_STATE);
+    }
+    publishChanges = true;
+}
+
+void setColdMode(bool enabled) {
+    bool changed = (coldMode != enabled) || (enabled && heatMode);
+    if (!changed) {
+        return;
+    }
+    coldMode = enabled;
+    if (enabled) {
+        heatMode = false;
+        heatState = false;
+        pcf8575.write(HEAT_PIN, RELAY_OFF_STATE);
+    }
+    publishChanges = true;
 }
 
 int getFanMode() {
@@ -480,31 +533,16 @@ void fan_heat_cold_control() {
             if (currentButtonState == LOW && lastButtonStates[i] == HIGH) {
                 if (i == 0) {
                     // Button 1 (P00) - Cycle fan mode: ON -> OFF -> AUTO -> ON
-                    fanMode = static_cast<FanMode>((static_cast<uint8_t>(fanMode) + 1) % 3);
-                    applyFanRelayFromMode();
+                    setFanMode((static_cast<uint8_t>(fanMode) + 1) % 3);
                     updateDisplay();  // Update display when fan state changes
                 } else if (i == 1) {
                     // Button 2 (P01) - Toggle Heat Mode
-                    heatMode = !heatMode;
-                    // Heat and Cold modes are mutually exclusive
-                    if (heatMode) {
-                        coldMode = false;
-                        // Turn off cold relay immediately
-                        coldState = false;
-                        pcf8575.write(COLD_PIN, RELAY_OFF_STATE);
-                    }
+                    setHeatMode(!heatMode);
                     // Temperature control function will handle heat relay based on temperature
                     updateDisplay();  // Update display when mode changes
                 } else if (i == 2) {
                     // Button 3 (P02) - Toggle Cold Mode
-                    coldMode = !coldMode;
-                    // Heat and Cold modes are mutually exclusive
-                    if (coldMode) {
-                        heatMode = false;
-                        // Turn off heat relay immediately
-                        heatState = false;
-                        pcf8575.write(HEAT_PIN, RELAY_OFF_STATE);
-                    }
+                    setColdMode(!coldMode);
                     // Temperature control function will handle cold relay based on temperature
                     updateDisplay();  // Update display when mode changes
                 } else if (i == 3) {
@@ -625,7 +663,7 @@ void up_down_control() {
             upButtonHeld = true;
             // Immediate increment on first press
             if (temperatureF < TEMP_MAX) {
-                temperatureF++;
+                setTargetTemperature(temperatureF + 1);
                 updateTemperatureDisplay();
             }
             Serial.println("up pressed");
@@ -645,7 +683,7 @@ void up_down_control() {
             // Check if it's time for next repeat
             if (currentTime - upButtonLastRepeatTime >= BUTTON_REPEAT_INTERVAL_MS) {
                 if (temperatureF < TEMP_MAX) {
-                    temperatureF++;
+                    setTargetTemperature(temperatureF + 1);
                     updateTemperatureDisplay();
                 }
                 upButtonLastRepeatTime = currentTime;
@@ -664,7 +702,7 @@ void up_down_control() {
             downButtonHeld = true;
             // Immediate decrement on first press
             if (temperatureF > TEMP_MIN) {
-                temperatureF--;
+                setTargetTemperature(temperatureF - 1);
                 updateTemperatureDisplay();
             }
             Serial.println("down pressed");
@@ -684,7 +722,7 @@ void up_down_control() {
             // Check if it's time for next repeat
             if (currentTime - downButtonLastRepeatTime >= BUTTON_REPEAT_INTERVAL_MS) {
                 if (temperatureF > TEMP_MIN) {
-                    temperatureF--;
+                    setTargetTemperature(temperatureF - 1);
                     updateTemperatureDisplay();
                 }
                 downButtonLastRepeatTime = currentTime;
@@ -781,10 +819,11 @@ void loop() {
             lastMqttReconnectAttempt = currentTime;
         }
 
-        if (mqttIsConnected() && (currentTime - lastMqttUpdate >= MQTT_STATUS_INTERVAL_MS)) {
+        if (mqttIsConnected() && (publishChanges || (currentTime - lastMqttUpdate >= MQTT_STATUS_INTERVAL_MS))) {
             publishMqttStatus();
             mqttBroadcastIpIfDue(false);
             lastMqttUpdate = currentTime;
+            publishChanges = false;
         }
     }
 

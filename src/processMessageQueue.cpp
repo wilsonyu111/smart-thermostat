@@ -3,12 +3,12 @@
 #include <ArduinoJson.h>
 
 // Controlled in thermostat.cpp
-extern bool heatMode;
-extern bool coldMode;
 extern bool renderModeDisplay;
 
 void setTargetTemperature(int temp);
-void setFanState(bool state);
+void setFanMode(uint8_t mode);
+void setHeatMode(bool enabled);
+void setColdMode(bool enabled);
 
 bool processMqtt(const char* topic, byte* payload, unsigned int length) {
     (void)topic;
@@ -39,28 +39,23 @@ bool processMqtt(const char* topic, byte* payload, unsigned int length) {
         if (!payloadVar.is<bool>()) {
             return false;
         }
-        bool enableHeat = payloadVar.as<bool>();
-        heatMode = enableHeat;
-        if (enableHeat) {
-            coldMode = false;
-        }
+        setHeatMode(payloadVar.as<bool>());
         handled = true;
     } else if (action == 2) {
         if (!payloadVar.is<bool>()) {
             return false;
         }
-        bool enableCold = payloadVar.as<bool>();
-        coldMode = enableCold;
-        if (enableCold) {
-            heatMode = false;
-        }
+        setColdMode(payloadVar.as<bool>());
         handled = true;
     } else if (action == 3) {
-        if (!payloadVar.is<bool>()) {
+        if (!payloadVar.is<int>()) {
             return false;
         }
-        bool fanOn = payloadVar.as<bool>();
-        setFanState(fanOn);
+        int mode = payloadVar.as<int>();
+        if (mode < 0 || mode > 2) {
+            return false;
+        }
+        setFanMode(static_cast<uint8_t>(mode));
         handled = true;
     } else if (action == 4) {
         if (valueVar.is<int>()) {

@@ -313,10 +313,7 @@ void initWebServer(uint16_t port) {
         server->on("/setheat", HTTP_GET, [](AsyncWebServerRequest* request) {
             if (request->hasParam("state")) {
                 bool newState = (request->getParam("state")->value() == "1" || request->getParam("state")->value() == "true");
-                heatMode = newState;
-                if (heatMode) {
-                    coldMode = false;  // Heat and Cold are mutually exclusive
-                }
+                setHeatMode(newState);
                 renderModeDisplay = true;
                 request->send(200, "text/html", "ok");
             } else {
@@ -328,10 +325,7 @@ void initWebServer(uint16_t port) {
         server->on("/setcold", HTTP_GET, [](AsyncWebServerRequest* request) {
             if (request->hasParam("state")) {
                 bool newState = (request->getParam("state")->value() == "1" || request->getParam("state")->value() == "true");
-                coldMode = newState;
-                if (coldMode) {
-                    heatMode = false;  // Heat and Cold are mutually exclusive
-                }
+                setColdMode(newState);
                 renderModeDisplay = true;
                 request->send(200, "text/html", "ok");
             } else {
