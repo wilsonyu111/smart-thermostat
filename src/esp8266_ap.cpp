@@ -58,7 +58,6 @@ void saveConfig() {
 
 // Web server instance
 AsyncWebServer* server = nullptr;
-AsyncEventSource* events = nullptr;
 uint16_t serverPort = 80;
 bool routesRegistered = false;
 bool apModeActive = false;
@@ -200,12 +199,6 @@ void initWebServer(uint16_t port) {
         routesRegistered = false;
     }
     
-    // Clean up events if it exists
-    if (events != nullptr) {
-        delete events;
-        events = nullptr;
-    }
-    
     // Create new server instance
     server = new AsyncWebServer(serverPort);
 
@@ -254,14 +247,6 @@ void initWebServer(uint16_t port) {
             serializeJson(doc, json);
             request->send(200, "application/json", json);
         });
-
-        // Server-Sent Events endpoint for real-time monitoring
-        events = new AsyncEventSource("/events");
-        events->onConnect([](AsyncEventSourceClient *client) {
-            // Don't store or check lastId - causes memory issues on ESP8266
-            client->send("connected", NULL, millis(), 1000);
-        });
-        server->addHandler(events);
 
         // Set target temperature endpoint
         server->on("/settarget", HTTP_GET, [](AsyncWebServerRequest* request) {
@@ -486,34 +471,6 @@ void stopWebServer() {
         server->end();
         Serial.println("Web server stopped");
     }
-    if (events != nullptr) {
-        delete events;
-        events = nullptr;
-    }
-}
-
-// Send Server-Sent Event update with current thermostat status
-void sendSSEUpdate() {
-    if (events == nullptr) {
-        return;
-    }
-    
-    JsonDocument doc;
-    doc["temperature"] = currentTemperatureF;
-    doc["humidity"] = currentHumidity;
-    doc["setpoint"] = getTargetTemperature();
-    doc["heat_mode"] = heatMode;
-    doc["cold_mode"] = coldMode;
-    doc["fan_state"] = fanState;  // Backward-compatible relay state field.
-    doc["fan_mode"] = getFanModeString();
-    doc["fan_relay"] = fanState;
-    doc["heat_relay"] = heatState;
-    doc["cold_relay"] = coldState;
-    doc["sensor_available"] = sht40Available;
-    
-    String json;
-    serializeJson(doc, json);
-    events->send(json.c_str(), "update", millis());
 }
 
 const String& getWifiSsid() {
